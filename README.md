@@ -83,6 +83,16 @@ are kept. Tables are upgraded automatically on the next request:
 | `mod_paymenthooks_price_map` | Earlier versions' product/price cache; no longer written | `currency`, `amount_minor` |
 | `mod_paymenthooks_install` | A random id for this install, used in idempotency keys | new table |
 
+### Subscribe & Auto-pay always opens the subscription checkout (3.1.3 to 3.1.4)
+
+Replace all files; there is no table change. Up to 3.1.3 both buttons shared one form and the choice
+travelled as the pressed button's `mode` value. When the form was submitted without that button
+being reported (a double tap on a phone, or a theme that submits the form by script), the request
+carried no mode and the one-time checkout opened even after Subscribe & Auto-pay. 3.1.4 gives each
+button its own form with the mode as a hidden field, and a one-time request that arrives within
+10 seconds of a Subscribe & Auto-pay checkout for the same invoice keeps the subscription checkout
+(logged as `checkout-click` in the module log).
+
 ### One catalog product per item, not per client (3.1.2 to 3.1.3)
 
 Replace all files; there is no table change. 3.1.2 and earlier let PaymentHooks name a product after

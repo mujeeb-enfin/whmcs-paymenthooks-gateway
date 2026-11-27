@@ -101,6 +101,17 @@ function handle_checkout_click(Config $config, Logger $logger, array $params): v
             redirect_to_invoice($invoiceId, 'paymentsuccess');
         }
 
+        // A one-time request seconds after Subscribe & Auto-pay is the same tap sent again
+        // (mobile double tap, a theme re-submitting the form): keep the client's choice.
+        if ($mode === 'payment' && just_subscribed($invoiceId)) {
+            $logger->info('checkout-click', ['invoiceId' => $invoiceId], 'One-time request right after Subscribe & Auto-pay; the subscription checkout is kept.');
+            $mode = 'subscription';
+            $plan = InvoicePlan::forInvoice($invoiceId, $currency);
+            if (empty($plan['offer'])) {
+                throw new \RuntimeException('Invoice ' . $invoiceId . ' cannot be subscribed [' . $plan['reasonCode'] . ']: ' . $plan['reason']);
+            }
+        }
+
         // Reuse the open session for this exact balance on refresh/back.
         $reuse = reusable_session_url($client, $config, $invoiceId, $mapped['subtotal_minor'], $mode);
         if ($reuse !== '') {
@@ -165,6 +176,25 @@ function handle_checkout_click(Config $config, Logger $logger, array $params): v
         logTransaction('paymenthooks', ['invoice_id' => $invoiceId, 'error' => $e->getMessage()], 'Checkout Error');
         redirect_to_invoice($invoiceId, 'paymentfailed');
     }
+}
+
+/** Seconds within which a one-time request is taken as a repeat of a Subscribe & Auto-pay tap. */
+const PAYMENTHOOKS_REPEAT_WINDOW = 10;
+
+/**
+ * True when this invoice's latest session is an open subscription checkout
+ * (it has a plan) opened in the last PAYMENTHOOKS_REPEAT_WINDOW seconds.
+ */
+function just_subscribed(int $invoiceId): bool
+{
+    $latest = Capsule::table('mod_paymenthooks_sessions')
+        ->where('invoice_id', $invoiceId)
+        ->orderBy('id', 'desc')
+        ->first(['status', 'plan_json', 'created_at']);
+    return $latest !== null
+        && $latest->status === 'open'
+        && $latest->plan_json !== null
+        && (int) $latest->created_at >= time() - PAYMENTHOOKS_REPEAT_WINDOW;
 }
 
 /**

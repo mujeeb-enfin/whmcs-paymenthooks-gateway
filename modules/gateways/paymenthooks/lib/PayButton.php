@@ -14,8 +14,9 @@
  *    is not offered (paymenthooks_pay_subscribe_unavailable), or that it is
  *    unavailable right now when the plan could not be read.
  * With Enable Subscriptions off there is no Subscribe button and no note.
- * Both buttons submit the same form; the pressed button's name/value (mode)
- * tells the callback which checkout to open.
+ * Each button has its own form carrying the mode as a hidden field, so the
+ * checkout opened never depends on which element the browser reports as the
+ * submitter (3.1.4).
  */
 
 namespace PaymentHooks;
@@ -51,9 +52,16 @@ class PayButton
         $summary = '';
         if (is_array($plan) && !empty($plan['offer'])) {
             $text = trim((string) ($view['subscribeText'] ?? '')) ?: 'Subscribe & Auto-pay';
-            $subscribe = '<button type="submit" name="mode" value="subscription" class="btn btn-success"'
+            // Its own form with the mode as a hidden field, never the pressed button's name/value:
+            // a re-submit without a submitter (double tap on mobile, a theme submitting the form
+            // by script) carried no mode and opened the one-time checkout (live 27 Nov 2026).
+            $subscribe = '<form method="post" action="' . $e((string) $view['actionUrl']) . '" id="paymenthooks_subscribe_form" style="display:inline">'
+                . '<input type="hidden" name="action" value="checkout" id="paymenthooks_subscribe_action">'
+                . '<input type="hidden" name="invoice_id" value="' . (int) $view['invoiceId'] . '" id="paymenthooks_subscribe_invoice_id">'
+                . '<input type="hidden" name="mode" value="subscription" id="paymenthooks_subscribe_mode">'
+                . '<button type="submit" class="btn btn-success"'
                 . ' id="paymenthooks_pay_subscribe" aria-describedby="paymenthooks_pay_subscribe_summary"'
-                . ' style="margin:5px !important">' . $e($text) . '</button>';
+                . ' style="margin:5px !important">' . $e($text) . '</button></form>';
             $summary = self::summary($plan, $currency, $e);
         } elseif (!empty($view['planError'])) {
             $summary = self::unavailable(self::PLAN_ERROR_NOTE, $e);

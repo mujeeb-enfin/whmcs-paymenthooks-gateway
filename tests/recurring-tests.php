@@ -80,6 +80,12 @@ $tpl = (string) file_get_contents(__DIR__ . '/../modules/gateways/paymenthooks/t
 $view = ['actionUrl' => 'https://billing.example.com/modules/gateways/callback/paymenthooks.php', 'invoiceId' => 1001, 'payText' => 'Pay Now', 'currency' => 'INR'];
 $html = PayButton::render($tpl, $view + ['plan' => $p]);
 check('discounted domain: Subscribe button shown', strpos($html, 'id="paymenthooks_pay_subscribe"') !== false);
+// The mode travels as a hidden field in each button's own form, never as the button's name/value:
+// a submit without a submitter (mobile double tap, a theme's script) opened the one-time checkout.
+check('Subscribe has its own form with mode=subscription hidden', preg_match('#<form[^>]*id="paymenthooks_subscribe_form"[^>]*>.*?<input type="hidden" name="mode" value="subscription"[^>]*>.*?id="paymenthooks_pay_subscribe".*?</form>#s', $html) === 1, $html);
+check('Pay Now form carries mode=payment hidden', preg_match('#<form[^>]*id="paymenthooks_pay_form"[^>]*>.*?<input type="hidden" name="mode" value="payment"[^>]*>.*?</form>#s', $html) === 1, $html);
+check('no button carries the mode', preg_match('#<button[^>]*name="mode"#', $html) === 0, $html);
+check('the Subscribe form is not inside the Pay Now form', strpos(substr($html, strpos($html, 'id="paymenthooks_pay_form"'), strpos($html, '</form>') - strpos($html, 'id="paymenthooks_pay_form"')), 'paymenthooks_subscribe_form') === false, $html);
 check('summary: "1,350.25 now"', strpos($html, '<strong id="paymenthooks_pay_subscribe_now_amount">₹1,350.25</strong> now') !== false, $html);
 check('summary: "then 1,532.82 every year from 7 Nov 2027"', strpos($html, '₹1,532.82 every year from 7 Nov 2027:') !== false, $html);
 check('summary: the domain listed under its group', strpos($html, 'id="paymenthooks_pay_subscribe_group_0_item_0">Domain Registration - taptipm.com') !== false);
