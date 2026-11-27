@@ -53,7 +53,8 @@ class CheckoutBuilder
         string $systemUrl,
         string $customerId,
         string $customerEmail,
-        ?array $plan = null
+        ?array $plan = null,
+        array $billingAddress = []
     ): array {
         if ($currency === '' || !preg_match('/^[A-Z]{3}$/', $currency)) {
             throw new \InvalidArgumentException('Invoice ' . $invoiceId . ' has no valid currency code.');
@@ -111,6 +112,10 @@ class CheckoutBuilder
         }
         if ($customerEmail !== '') {
             $body['customerEmail'] = $customerEmail;
+        }
+        // The client's billing country (CheckoutBuilder::billingAddress): not asked again on the checkout.
+        if (isset($billingAddress['customerCountry']) && preg_match('/^[A-Z]{2}$/', (string) $billingAddress['customerCountry'])) {
+            $body['customerCountry'] = (string) $billingAddress['customerCountry'];
         }
 
         $fee = self::convenienceFeeMinor($config, (int) $mapped['subtotal_minor']);
@@ -187,6 +192,22 @@ class CheckoutBuilder
      *
      * @param array{email?: string, firstname?: string, lastname?: string, companyname?: string, phonenumber?: string, country?: string} $client tblclients row
      */
+    /**
+     * The client's billing country for the checkout session (customerCountry).
+     * PaymentHooks needs a billing country before any charge; sending it means
+     * the customer is not asked for it on the checkout. Only a 2-letter code is
+     * sent (WHMCS stores ISO codes). The state is not sent: WHMCS keeps free
+     * text there, and this invoice's tax was already charged by WHMCS.
+     *
+     * @param array{country?: string} $client tblclients row
+     * @return array{customerCountry?: string}
+     */
+    public static function billingAddress(array $client): array
+    {
+        $country = strtoupper(trim((string) ($client['country'] ?? '')));
+        return preg_match('/^[A-Z]{2}$/', $country) ? ['customerCountry' => $country] : [];
+    }
+
     public static function customerBody(array $client): array
     {
         $email = trim((string) ($client['email'] ?? ''));

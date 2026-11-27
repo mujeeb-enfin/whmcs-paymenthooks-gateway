@@ -252,6 +252,12 @@ check('subscription sends no priceId anywhere', !array_key_exists('priceId', $b)
 same('subscribed item count in metadata', '1', $b['metadata']['whmcs_subscribed_items']);
 check('no empty customer fields', !array_key_exists('customerId', $b) && !array_key_exists('customerEmail', $b));
 check('no fee field without a fee', !array_key_exists('itemConvenienceFeeLocalCurrencyAmount', $b));
+check('no billing country without one', !array_key_exists('customerCountry', $b));
+same('client billing country sent as ISO code', ['customerCountry' => 'IN'], CheckoutBuilder::billingAddress(['country' => ' in ', 'state' => 'Kerala']));
+same('a non-ISO country is not sent', [], CheckoutBuilder::billingAddress(['country' => 'India']));
+$b = CheckoutBuilder::build(config(), 9, 'INR', $mapped, 'payment', 'https://billing.example.com', 'ph_cus_1', 'c@example.com', null, CheckoutBuilder::billingAddress(['country' => 'IN']));
+same('session carries the client billing country', 'IN', $b['customerCountry']);
+check('session sends no state (WHMCS stores free text)', !array_key_exists('customerState', $b));
 $b = CheckoutBuilder::build(config(), 9, 'INR', $mapped, 'payment', 'https://billing.example.com', '', '');
 check('one-time line items carry no recurring', !isset($b['lineItems'][0]['recurring']));
 same('itemTaxLocalCurrencyAmount 0 so PaymentHooks auto-tax never taxes the WHMCS balance again', 0, $b['itemTaxLocalCurrencyAmount']);

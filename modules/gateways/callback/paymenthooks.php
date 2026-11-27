@@ -108,7 +108,8 @@ function handle_checkout_click(Config $config, Logger $logger, array $params): v
             exit;
         }
 
-        $email = trim((string) Capsule::table('tblclients')->where('id', $invoice->userid)->value('email'));
+        $clientRow = (array) Capsule::table('tblclients')->where('id', $invoice->userid)->first(['email', 'country']);
+        $email = trim((string) ($clientRow['email'] ?? ''));
         $body = CheckoutBuilder::build(
             $config,
             $invoiceId,
@@ -118,7 +119,8 @@ function handle_checkout_click(Config $config, Logger $logger, array $params): v
             (string) $params['systemurl'],
             resolve_customer_id($client, (int) $invoice->userid),
             $email,
-            $plan
+            $plan,
+            CheckoutBuilder::billingAddress($clientRow)
         );
 
         // Unique per attempt: guards one create against a double submit, while

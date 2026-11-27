@@ -112,7 +112,9 @@
       "processing": null,
       "review": null,
       "source": null,
-      "automatic_payment_methods": null
+      "automatic_payment_methods": null,
+      "payment_source": "gateway",
+      "external_provider": null
     }
   },
   "request": {
